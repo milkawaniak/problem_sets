@@ -56,7 +56,13 @@ d <- read_excel(data_path, sheet=3)
 # Step 3: Tidy data
 
 ```{r}
+d <- d %>%
+  rename(Agreement = `Agreement (0=complete disagreement; 5=complete agreement)`)
 
+d <- d %>%
+  mutate(group = recode(group,
+                        "young Spaniard" = "Spaniards",
+                        "Moroccan" = "Moroccans"))
 ```
 
 # Step 4: Run analysis
@@ -64,7 +70,12 @@ d <- read_excel(data_path, sheet=3)
 ## Pre-processing
 
 ```{r}
-
+d_avg <- d %>%
+  group_by(participant, group, subscale) %>%
+  summarise(mean_score = mean(Agreement, na.rm = TRUE)) %>%
+  ungroup()
+d_wide <- d_avg %>%
+  pivot_wider(names_from = subscale, values_from = mean_score)
 ```
 
 ## Descriptive statistics
@@ -72,7 +83,43 @@ d <- read_excel(data_path, sheet=3)
 Try to recreate Figure 2 (fig2.png, also included in the same folder as this Rmd file):
 
 ```{r}
+d_long <- d_wide %>%
+  pivot_longer(cols = c(PAST, FUTURE),
+               names_to = "subscale",
+               values_to = "Agreement") %>%
+  mutate(
+    group = factor(group, levels = c("Spaniards", "Moroccans")),
+    subscale = factor(subscale, levels = c("PAST", "FUTURE"))  
+  )
 
+summary_data <- d_long %>%
+  group_by(group, subscale) %>%
+  summarise(
+    mean_Agreement = mean(Agreement, na.rm = TRUE),
+    se_Agreement = sd(Agreement, na.rm = TRUE) / sqrt(n()),
+    .groups = "drop"
+  )
+
+ggplot(summary_data, aes(x = group, y = mean_Agreement, fill = subscale)) +
+  geom_bar(stat = "identity", position = position_dodge(width = 0.9), color = "black") + 
+  geom_errorbar(aes(ymin = mean_Agreement - se_Agreement,
+                    ymax = mean_Agreement + se_Agreement),
+                position = position_dodge(width = 0.9), width = 0.25) +
+  coord_cartesian(ylim = c(2, 4)) +
+  labs(x = "Group", y = "Rating", fill = NULL) +
+  scale_fill_manual(values = c("PAST" = "darkgray", "FUTURE" = "lightgray"),
+                    labels = c("PAST" = "Past-Focused Statements", 
+                               "FUTURE" = "Future-Focused Statements"),
+                    guide = guide_legend(nrow = 1)) +
+  theme_minimal() +
+  theme(
+    text = element_text(size = 12),
+    legend.position = "top",
+    legend.title = element_blank(),
+    legend.text = element_text(size = 12),
+    panel.grid = element_blank(),               
+    axis.line = element_line(color = "black")   
+  )
 ```
 
 ## Inferential statistics
@@ -80,14 +127,66 @@ Try to recreate Figure 2 (fig2.png, also included in the same folder as this Rmd
 > According to a mixed analysis of variance (ANOVA) with group (Spanish vs. Moroccan) as a between-subjects factor and temporal focus (past vs. future) as a within-subjects factor, temporal focus differed significantly between Spaniards and Moroccans, as indicated by a significant interaction of temporal focus and group, F(1, 78) = 19.12, p = .001, ηp2 = .20 (Fig. 2).
 
 ```{r}
-# reproduce the above results here
+#install.packages("ez")
+library("ez")
 
+d_long_fixed <- d_long %>%
+  mutate(participant_unique = paste0("P", participant, "_", group))
+
+d_long_complete <- d_long_fixed %>%
+  filter(!is.na(Agreement)) %>%  
+  group_by(participant_unique) %>%
+  filter(n() == 2) %>%  
+  ungroup() %>%
+  mutate(
+    participant_unique = as.factor(participant_unique),
+    group = as.factor(group),
+    subscale = as.factor(subscale)
+  )
+missing_check <- d_long_complete %>%
+  group_by(participant_unique, group) %>%
+  summarise(
+    n_obs = n(),
+    has_past = sum(subscale == "PAST"),
+    has_future = sum(subscale == "FUTURE"),
+    .groups = "drop"
+  )
+
+#print(missing_check)
+
+complete_participants <- missing_check %>%
+  filter(n_obs == 2, has_past == 1, has_future == 1) %>%
+  pull(participant_unique)
+
+d_long_complete <- d_long_complete %>%
+  filter(participant_unique %in% complete_participants)
+
+#table(d_long_complete$participant_unique, d_long_complete$subscale)
+
+# Now run the ANOVA
+anova_result <- ezANOVA(
+    data = d_long_complete,
+    dv = .(Agreement),
+    wid = .(participant_unique),
+    within = .(subscale),
+    between = .(group),
+    detailed = TRUE,
+    type = 3
+)
+
+print(anova_result)
 ```
 
 > Moroccans showed greater agreement with past-focused statements than Spaniards did, t(78) = 4.04, p = .001, 
 
 ```{r}
 # reproduce the above results here
+past_data <- d_long_complete %>%
+  filter(subscale == "PAST")
+
+t_test_result <- t.test(Agreement ~ group, data = past_data)
+
+print(t_test_result)
 
 ```
 
@@ -95,19 +194,24 @@ Try to recreate Figure 2 (fig2.png, also included in the same folder as this Rmd
 
 ```{r}
 # reproduce the above results here
+future_data <- d_long_complete %>%
+  filter(subscale == "FUTURE")
 
+t_test_result <- t.test(Agreement ~ group, data = future_data)
+
+print(t_test_result)
 ```
 
 # Step 5: Reflection
 
 Were you able to reproduce the results you attempted to reproduce? If not, what part(s) were you unable to reproduce?
 
-> ANSWER HERE
+> I got the same result but a different statistic, so I wasn’t able to fully reproduce it. Some values were missing from the original dataset. Specifically, participant number 25 did not have the PAST subscale completed, which resulted in a smaller dataset for the analysis.
 
 How difficult was it to reproduce your results? 
 
-> ANSWER HERE
+> It was more difficult than in the previous paper because some values were missing.
 
 What aspects made it difficult? What aspects made it easy?
 
-> ANSWER HERE
+> The names were straightforward, which made it easy. It was difficult to figure out why I had fewer degrees of freedom.

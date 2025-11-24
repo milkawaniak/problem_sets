@@ -1,0 +1,10 @@
+name: Publish Document
+title:
+username:
+account: rpubs
+server: rpubs.com
+hostUrl: rpubs.com
+appId: https://api.rpubs.com/api/v1/document/1366274/d5f1be0772de484a89469ab947c5cbf1
+bundleId: https://api.rpubs.com/api/v1/document/1366274/d5f1be0772de484a89469ab947c5cbf1
+url: http://rpubs.com/mwaniak/1366274
+version: 1

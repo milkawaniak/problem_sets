@@ -51,18 +51,29 @@ d <- read_sav('data/Empathy Gap Study 1 data.sav')
 # Step 3: Tidy data
 
 ```{r}
-
+d<- d %>%
+  select(ID, condition, exchangeinfo)
 ```
 
 # Step 4: Run analysis
+```{r}
 
+```
 ## Descriptive statistics
 
 > Only 10 of the 61 participants in the hypothetical condition chose to exchange contact information with the unattractive potential date (16%). In contrast, 26 of the 71 participants in the real condition chose to exchange contact information (37%).
 
 ```{r}
 # reproduce the above results here
+d_summary <- d %>%
+  group_by(condition) %>%
+  summarise(
+    n_total = n(),
+    n_exchange = sum(exchangeinfo == 1, na.rm = TRUE),
+    percent_exchange = round(100 * n_exchange / n_total, 1)
+  )
 
+d_summary
 ```
 
 ## Inferential statistics
@@ -73,21 +84,24 @@ Hint: if you are using the function chisq.test(), make sure to set the continuit
 
 ```{r}
 # reproduce the above results here
+tab <- table(d$condition, d$exchangeinfo)
 
+# Run chi-square test without continuity correction
+chisq.test(tab, correct = FALSE)
 ```
 
 # Step 5: Reflection
 
 Were you able to reproduce the results you attempted to reproduce? If not, what part(s) were you unable to reproduce?
 
-> ANSWER HERE
+> I was able to reproduce the results and got exactly the same results. 
 
 How difficult was it to reproduce your results? 
 
-> ANSWER HERE
+> It was super easy to reproduce the results. It took me the most time to understand the columns
 
 What aspects made it difficult? What aspects made it easy?
 
-> ANSWER HERE
+> It was easy to reproduce it because the text included exact tests that were performed. What was difficult was understanding lables and finding them.
 
 
